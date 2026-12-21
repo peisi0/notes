@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Push测试">
+  <title>iOS Push API 测试台</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --text: #1c1c1e;
+      --sub: #6e6e73;
+      --blue: #007aff;
+      --green: #34c759;
+      --red: #ff3b30;
+      --orange: #ff9500;
+      --border: #e5e5ea;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0 0 14px;
+      letter-spacing: -0.3px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .status-item {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .status-label {
+      color: var(--sub);
+      display: block;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+    .status-val {
+      font-weight: 600;
+    }
+    .ok { color: var(--green); }
+    .warn { color: var(--orange); }
+    .err { color: var(--red); }
+    .field {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--sub);
+      margin-bottom: 5px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fafafa;
+      color: var(--text);
+    }
+    textarea {
+      min-height: 92px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 110px;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--blue);
+    }
+    button.btn:disabled {
+      opacity: 0.45;
+    }
+    button.btn-secondary {
+      background: #e5e5ea;
+      color: var(--text);
+    }
+    button.btn-danger {
+      background: var(--red);
+    }
+    button.btn-green {
+      background: var(--green);
+    }
+    .countdown {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #eef6ff;
+      color: var(--blue);
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+    }
+    .log-box {
+      background: #1c1c1e;
+      color: #d1d1d6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--sub);
+      margin: 6px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>iOS Push API 测试台</h1>
+
+    <div class="card">
+      <div class="card-title">1. 环境与权限自检</div>
+      <div class="status-grid">
+        <div class="status-item">
+          <span class="status-label">安全上下文 (HTTPS)</span>
+          <span class="status-val" id="st-https">检测中</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">主屏幕独立模式</span>
+          <span class="status-val" id="st-standalone">检测中</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Service Worker</span>
+          <span class="status-val" id="st-sw">检测中</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">通知权限</span>
+          <span class="status-val" id="st-perm">检测中</span>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 12px;">
+        <button class="btn" id="btn-perm">申请通知权限</button>
+        <button class="btn btn-secondary" id="btn-clear-badge">清除角标</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. 本地定时通知测试（零后端）</div>
+      <div class="field">
+        <label for="in-title">通知标题</label>
+        <input id="in-title" type="text" value="测试提醒">
+      </div>
+      <div class="field">
+        <label for="in-body">通知正文</label>
+        <input id="in-body" type="text" value="这是一条自定义延迟测试通知">
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="in-delay">延迟发送（秒）</label>
+          <input id="in-delay" type="number" min="0" max="3600" value="5">
+          <div class="chips">
+            <button type="button" class="chip" data-sec="0">立即</button>
+            <button type="button" class="chip" data-sec="5">5秒</button>
+            <button type="button" class="chip" data-sec="15">15秒</button>
+            <button type="button" class="chip" data-sec="60">60秒</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="in-badge">角标数字（0为不设）</label>
+          <input id="in-badge" type="number" min="0" max="99" value="1">
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-green" id="btn-local-send">开始定时发送</button>
+        <button class="btn btn-danger" id="btn-local-cancel" disabled>取消定时</button>
+      </div>
+      <div class="countdown" id="countdown-box"></div>
+      <p class="hint">提示：本地定时依赖前端计时器，iOS 锁屏后会被系统挂起；测试锁屏 1 分钟后送达请使用下方 Push API 订阅。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3. 真·iOS Push API 订阅（支持锁屏推送）</div>
+      <div class="field">
+        <label for="in-vapid">VAPID 公钥（Base64 URL 格式）</label>
+        <input id="in-vapid" type="text" placeholder="粘贴你的 VAPID Public Key">
+      </div>
+      <div class="row">
+        <button class="btn" id="btn-sub">订阅 Push API</button>
+        <button class="btn btn-danger" id="btn-unsub">取消订阅</button>
+      </div>
+      <div class="field" style="margin-top: 12px;">
+        <label for="out-sub">当前 PushSubscription（复制到发送脚本）</label>
+        <textarea id="out-sub" readonly placeholder="订阅成功后此处会生成包含 web.push.apple.com 的 JSON"></textarea>
+      </div>
+      <button class="btn btn-secondary" id="btn-copy-sub">一键复制 Subscription JSON</button>
+    </div>
+
+    <div class="card">
+      <div class="row" style="align-items: center; margin-bottom: 10px;">
+        <div class="card-title" style="margin: 0;">运行日志</div>
+        <button class="chip" id="btn-clear-log" style="flex: 0 0 auto; min-width: auto;">清空</button>
+      </div>
+      <div class="log-box" id="log-box"></div>
+    </div>
+  </div>
+
+  <script>
+    let swReg = null;
+    let timerId = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const box = el('log-box');
+      box.textContent += `[${time}] ${msg}\n`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setStatus(id, text, cls) {
+      const node = el(id);
+      node.textContent = text;
+      node.className = 'status-val ' + cls;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const cleaned = base64String.trim();
+      const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
+      const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) {
+        output[i] = rawData.charCodeAt(i);
+      }
+      return output;
+    }
+
+    function refreshStatus() {
+      setStatus('st-https', window.isSecureContext ? '正常' : '未启用 HTTPS', window.isSecureContext ? 'ok' : 'err');
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      setStatus('st-standalone', isStandalone ? '已添加到主屏幕' : '浏览器模式（请添加到主屏幕）', isStandalone ? 'ok' : 'warn');
+
+      if (!('Notification' in window)) {
+        setStatus('st-perm', '不可用（需从主屏幕打开）', 'err');
+      } else {
+        const p = Notification.permission;
+        const map = {
+          granted: ['已授权', 'ok'],
+          denied: ['已拒绝（去系统设置开启）', 'err'],
+          default: ['未授权', 'warn']
+        };
+        const [label, cls] = map[p] || [p, 'warn'];
+        setStatus('st-perm', label, cls);
+      }
+    }
+
+    async function initServiceWorker() {
+      if (!('serviceWorker' in navigator)) {
+        setStatus('st-sw', '浏览器不支持', 'err');
+        log('当前环境不支持 Service Worker');
+        return;
+      }
+      try {
+        swReg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        await navigator.serviceWorker.ready;
+        setStatus('st-sw', '运行中', 'ok');
+        log('Service Worker 注册并就绪');
+        await loadExistingSubscription();
+      } catch (err) {
+        setStatus('st-sw', '注册失败', 'err');
+        log('Service Worker 注册失败: ' + err.message);
+      }
+    }
+
+    async function loadExistingSubscription() {
+      if (!swReg || !('pushManager' in swReg)) {
+        log('当前模式不支持 PushManager（iOS 必须从主屏幕打开）');
+        return;
+      }
+      try {
+        const sub = await swReg.pushManager.getSubscription();
+        if (sub) {
+          el('out-sub').value = JSON.stringify(sub.toJSON(), null, 2);
+          log('检测到已存在的 Push 订阅');
+        } else {
+          el('out-sub').value = '';
+        }
+      } catch (err) {
+        log('读取已有订阅失败: ' + err.message);
+      }
+    }
+
+    async function triggerLocalNotification() {
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
+        log('发送失败：尚未获得通知权限');
+        return;
+      }
+      if (!swReg) {
+        log('发送失败：Service Worker 未就绪');
+        return;
+      }
+      const title = el('in-title').value.trim() || '测试提醒';
+      const body = el('in-body').value.trim() || '这是一条本地测试通知';
+      const badge = parseInt(el('in-badge').value, 10) || 0;
+
+      try {
+        await swReg.showNotification(title, {
+          body,
+          tag: 'local-test-' + Date.now(),
+          data: { url: './' }
+        });
+        if (badge > 0 && 'setAppBadge' in navigator) {
+          await navigator.setAppBadge(badge);
+        }
+        log(`本地通知已触发: "${title}"`);
+      } catch (err) {
+        log('触发本地通知失败: ' + err.message);
+      }
+    }
+
+    function cancelCountdown() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      el('countdown-box').style.display = 'none';
+      el('btn-local-send').disabled = false;
+      el('btn-local-cancel').disabled = true;
+    }
+
+    el('btn-perm').addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        log('错误：当前环境无 Notification API，请先用 Safari 添加到主屏幕并从桌面打开');
+        return;
+      }
+      try {
+        const result = await Notification.requestPermission();
+        refreshStatus();
+        log('权限请求结果: ' + result);
+      } catch (err) {
+        log('权限请求异常: ' + err.message);
+      }
+    });
+
+    el('btn-clear-badge').addEventListener('click', async () => {
+      if ('clearAppBadge' in navigator) {
+        try {
+          await navigator.clearAppBadge();
+          log('已清除 App 角标');
+        } catch (err) {
+          log('清除角标失败: ' + err.message);
+        }
+      } else {
+        log('当前环境不支持 Badging API');
+      }
+    });
+
+    document.querySelectorAll('.chip[data-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el('in-delay').value = btn.getAttribute('data-sec');
+      });
+    });
+
+    el('btn-local-send').addEventListener('click', () => {
+      const delaySec = Math.max(0, parseInt(el('in-delay').value, 10) || 0);
+      cancelCountdown();
+
+      if (delaySec === 0) {
+        triggerLocalNotification();
+        return;
+      }
+
+      const targetTime = Date.now() + delaySec * 1000;
+      const box = el('countdown-box');
+      box.style.display = 'block';
+      el('btn-local-send').disabled = true;
+      el('btn-local-cancel').disabled = false;
+      log(`已启动 ${delaySec} 秒本地定时通知`);
+
+      const tick = () => {
+        const leftMs = targetTime - Date.now();
+        if (leftMs <= 0) {
+          cancelCountdown();
+          triggerLocalNotification();
+        } else {
+          box.textContent = `倒计时：${(leftMs / 1000).toFixed(1)} 秒后发送本地通知...`;
+        }
+      };
+
+      tick();
+      timerId = setInterval(tick, 200);
+    });
+
+    el('btn-local-cancel').addEventListener('click', () => {
+      cancelCountdown();
+      log('已取消本地定时通知');
+    });
+
+    el('btn-sub').addEventListener('click', async () => {
+      const vapidKey = el('in-vapid').value.trim();
+      if (!vapidKey) {
+        log('请先填写 VAPID 公钥');
+        return;
+      }
+      if (!swReg || !('pushManager' in swReg)) {
+        log('PushManager 不可用，请确认已从主屏幕打开且系统为 iOS 16.4+');
+        return;
+      }
+      if ('Notification' in window && Notification.permission !== 'granted') {
+        const perm = await Notification.requestPermission();
+        refreshStatus();
+        if (perm !== 'granted') {
+          log('订阅终止：未授予通知权限');
+          return;
+        }
+      }
+      try {
+        localStorage.setItem('vapid_public_key', vapidKey);
+        const existing = await swReg.pushManager.getSubscription();
+        if (existing) {
+          await existing.unsubscribe();
+        }
+        const sub = await swReg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey)
+        });
+        el('out-sub').value = JSON.stringify(sub.toJSON(), null, 2);
+        log('Push API 订阅成功！请复制下方 Subscription JSON');
+      } catch (err) {
+        log('订阅失败: ' + err.message);
+      }
+    });
+
+    el('btn-unsub').addEventListener('click', async () => {
+      if (!swReg || !('pushManager' in swReg)) return;
+      try {
+        const sub = await swReg.pushManager.getSubscription();
+        if (sub) {
+          await sub.unsubscribe();
+          el('out-sub').value = '';
+          log('已取消 Push 订阅');
+        } else {
+          log('当前没有活跃的订阅');
+        }
+      } catch (err) {
+        log('取消订阅失败: ' + err.message);
+      }
+    });
+
+    el('btn-copy-sub').addEventListener('click', async () => {
+      const val = el('out-sub').value.trim();
+      if (!val) {
+        log('暂无可复制的订阅数据');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(val);
+        log('Subscription JSON 已复制到剪贴板');
+      } catch (err) {
+        el('out-sub').select();
+        document.execCommand('copy');
+        log('已尝试复制 Subscription JSON');
+      }
+    });
+
+    el('btn-clear-log').addEventListener('click', () => {
+      el('log-box').textContent = '';
+    });
+
+    const savedVapid = localStorage.getItem('vapid_public_key');
+    if (savedVapid) {
+      el('in-vapid').value = savedVapid;
+    }
+
+    refreshStatus();
+    initServiceWorker();
+  </script>
+</body>
+</html>
